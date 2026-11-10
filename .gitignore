@@ -1,0 +1,22 @@
+# Build output
+pi3/route_test
+pi3/pi3_server
+*.o
+
+# Pi 1 runtime output
+logs/
+captures/
+*.csv
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+~$*
