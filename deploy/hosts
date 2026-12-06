@@ -1,0 +1,4 @@
+sensor-gateway          Pi1    172.20.10.11   pi1
+camera-server           Pi2    172.20.10.12   pi2
+guidance-controller     Pi3    172.20.10.13   pi3
+web-console             Pi4    172.20.10.14   pi4

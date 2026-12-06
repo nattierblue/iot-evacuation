@@ -1,0 +1,14 @@
+[Unit]
+Description=Evacuation guidance control web server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/iot-evacuation/services/web-console
+ExecStart=/usr/bin/python3 /home/pi/iot-evacuation/services/web-console/server.py --node 192.168.0.13 --port 8080
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
