@@ -1,7 +1,12 @@
 # Build output
-pi3/route_test
-pi3/pi3_server
+services/guidance-controller/evacd
+services/guidance-controller/evacctl
 *.o
+
+# Node runtime data (settings on the device, check records, running state, event history)
+evac.db
+evac.db-journal
+events.log
 
 # Pi 1 runtime output
 logs/
