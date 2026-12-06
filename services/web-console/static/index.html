@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>대피 안내 관제</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <strong class="title">대피 안내 관제</strong>
+      <span id="phase" class="chip">연결 중</span>
+      <span id="meta" class="muted"></span>
+      <span class="grow"></span>
+      <button id="sound" type="button">경보음 켜기</button>
+      <span id="link" class="link">● 노드 연결 확인 중</span>
+      <span id="clock" class="muted"></span>
+    </header>
+
+    <div id="lost" class="banner lost" role="alert" hidden></div>
+    <div id="check" class="banner check" role="status" hidden>
+      점검 모드입니다. 유도등은 안내를 하지 않고, 감지 신호는 사건으로 처리되지
+      않습니다.
+    </div>
+    <div id="alert" class="banner alert" role="alert" hidden></div>
+
+    <main class="layout">
+      <div class="col wide">
+        <section class="panel">
+          <h2 id="map-title">건물 지도</h2>
+          <svg id="map" role="img" aria-label="건물 지도"></svg>
+          <p class="legend">
+            <span><i class="dot normal"></i>정상</span>
+            <span><i class="dot obstacle"></i>장애물</span>
+            <span><i class="dot fire"></i>화재</span>
+            <span><i class="dot unknown"></i>확인 불가</span>
+            <span
+              >□ 안내 지점 (화살표 = 지금 가리키는 방향, 파랑 = 평소와
+              다름)</span
+            >
+            <span>┄ 점선 네모 = 표지 미설치</span>
+            <span><b class="blockmark">━</b> 관리자 차단</span>
+          </p>
+          <p id="pick" class="muted" hidden></p>
+        </section>
+
+        <section class="panel">
+          <h2>이력 (최근 순)</h2>
+          <div id="history" class="rows"></div>
+        </section>
+      </div>
+
+      <div class="col">
+        <section class="panel">
+          <h2>관찰 지점</h2>
+          <div id="points" class="rows"></div>
+        </section>
+
+        <section class="panel" id="cam-panel" hidden>
+          <h2>카메라 (지점별 현재 장면)</h2>
+          <div id="cams" class="cams"></div>
+        </section>
+
+        <section class="panel">
+          <h2>안내 지점</h2>
+          <div id="guides" class="rows"></div>
+        </section>
+
+        <section class="panel">
+          <h2>관리자 조작</h2>
+          <div class="buttons">
+            <button id="blockmode" type="button">통로 구간 차단 / 해제</button>
+            <button id="clear" type="button">차단 전부 해제</button>
+          </div>
+          <p id="admin" class="muted"></p>
+          <p id="result" class="muted" role="status"></p>
+        </section>
+      </div>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
