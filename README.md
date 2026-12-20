@@ -2,7 +2,7 @@
 
 IoT 프로젝트 4조: 20225005 장관유, 20210082 장예서
 
-센서로 화재나 장애물을 감지하면 경로를 다시 계산해 유도등(LED)과 LCD가 안전한 출구 쪽을 가리키도록 바꾸는 대피 안내 시스템이다. 기존 유도등은 상황과 상관없이 같은 방향만 가리키지만, 이 시스템은 위험이 생길 때마다 Dijkstra로 경로를 다시 구한다.
+센서로 화재나 장애물을 감지하면 경로를 다시 계산해 유도등(LED)과 LCD가 안전한 출구 쪽을 가리키도록 바꾸는 대피 안내 시스템이다. 기존 유도등은 상황과 상관없이 같은 방향만 가리키지만 이 시스템은 위험이 생길 때마다 Dijkstra로 경로를 다시 구한다.
 
 ## 폴더 구조
 
@@ -23,7 +23,7 @@ deploy/
   sync.sh                 맥의 코드와 설정을 각 Pi로 보내고 evacd 빌드
   start.sh                네 프로그램을 한 번에 켜기
   systemd/                부팅 때 자동 실행 파일
-docs/                     구조 설명, 통신 규약, 제안서, 발표 자료, 그림
+docs/                     제안서, 발표 자료
 ```
 
 ## 준비
@@ -37,7 +37,6 @@ docs/                     구조 설명, 통신 규약, 제안서, 발표 자료
 | Pi 1 | `pyserial` (`services/sensor-gateway/requirements.txt`), 아두이노 2대 USB 연결 |
 | Pi 2 | `opencv`, 웹캠 2대. 사람 판별을 쓰려면 `onnxruntime` (`requirements-yolo.txt`)과 모델 `~/iot_evacuation/models/yolov8n.onnx` |
 | Pi 3 | `gcc`, `wiringPi`, `libsqlite3-dev`, I2C 켜기 (LCD 3대) |
-| Pi 4 | Python 3 (표준 라이브러리만 씀) |
 
 **관리자 비밀번호**: 관제 화면 로그인용 비밀번호 파일을 맥에서 만든다. (저장소에 올라가지 않음)
 
