@@ -11,6 +11,13 @@ static void update_point(int i);
 DevInfo detector[MAX_DET];
 static int fire_saved[MAX_WATCH];
 
+/* 카메라 판별 (지점별): 마지막으로 받은 "사람 있음/없음"과 받은 시각. 받은 적 없으면 cam_seen = 0 */
+#define CAM_ALIVE 10 /* 이 시간(초) 동안 카메라 소식이 없으면 카메라 없이 초음파만으로 판단 */
+#define CAM_AFTER 2  /* 막힌 뒤 이만큼 지나서 온 판별만 쓴다 (그 전 것은 막히기 전 사진일 수 있음) */
+static int cam_person[MAX_WATCH];
+static time_t cam_seen[MAX_WATCH];
+static time_t blocked_since[MAX_WATCH]; /* 초음파가 막힘으로 읽기 시작한 시각. 0 = 안 막힘 */
+
 void monitor_init(void) {
     for (int k = 0; k < node.cfg.devices.det_n; k++) {
         memset(&detector[k], 0, sizeof detector[k]);
@@ -80,6 +87,21 @@ int point_unstable(int i) {
     return 0;
 }
 
+/* 초음파가 막혔다고 할 때, 카메라 판별까지 보고 장애물인지 정한다
+   - 카메라 소식이 없으면: 초음파만 믿고 장애물
+   - 막힌 뒤의 판별이 아직 없으면: 기다린다 (장애물 아님)
+   - 사람이 보이면: 지나가는 중이므로 장애물 아님 / 안 보이면: 장애물 */
+static int is_obstacle(int i) {
+    time_t now = mono_sec();
+    if (cam_seen[i] == 0 || now - cam_seen[i] > CAM_ALIVE) {
+        return 1;
+    }
+    if (cam_seen[i] < blocked_since[i] + CAM_AFTER) {
+        return 0;
+    }
+    return !cam_person[i];
+}
+
 static void update_point(int i) {
     int fire = 0, obstacle = 0, lost = 0;
     for (int k = 0; k < node.cfg.devices.det_n; k++) {
@@ -95,6 +117,14 @@ static void update_point(int i) {
         } else if (detector[k].state == OBSTACLE) {
             obstacle = 1;
         }
+    }
+    if (!obstacle) {
+        blocked_since[i] = 0;
+    } else {
+        if (blocked_since[i] == 0) {
+            blocked_since[i] = mono_sec();
+        }
+        obstacle = is_obstacle(i);
     }
     node.hz.state[i] = fire ? FIRE : obstacle ? OBSTACLE
                                  : lost       ? UNKNOWN
@@ -264,11 +294,44 @@ void detector_message(int k, int st) {
     }
 }
 
+/* 지점 상태를 다시 정하고, 바뀌었으면 경로를 다시 계산한다 */
+static void recheck_point(int i, const char* reason) {
+    int before = node.hz.state[i];
+    update_point(i);
+    if (node.hz.state[i] != before) {
+        node_changed(reason);
+    }
+}
+
+/* 영상 노드가 보낸 한 줄 (예: CM-01,PERSON,1). 카메라 ID가 아니면 0 */
+int camera_message(const char* id, const char* state) {
+    for (int c = 0; c < node.cfg.devices.cam_n; c++) {
+        if (strcmp(node.cfg.devices.cams[c].id, id) != 0) {
+            continue;
+        }
+        int i = find_watch(&node.cfg.layout, node.cfg.devices.cams[c].point);
+        if (i >= 0) {
+            char reason[160];
+            cam_person[i] = (strcmp(state, "PERSON") == 0);
+            cam_seen[i] = mono_sec();
+            snprintf(reason, sizeof reason, "%s 사람 %s → %s", id, cam_person[i] ? "있음" : "없음", who(i));
+            recheck_point(i, reason);
+        }
+        return 1;
+    }
+    return 0;
+}
+
 void monitor_tick(void) {
+    time_t now = mono_sec();
+    for (int i = 0; i < node.cfg.layout.watch_n; i++) {
+        if (blocked_since[i]) {
+            recheck_point(i, "카메라 소식 없음 → 초음파만으로 판단");
+        }
+    }
     if (!use_timeout) {
         return;
     }
-    time_t now = mono_sec();
     for (int k = 0; k < node.cfg.devices.det_n; k++) {
         if (now - detector[k].last_seen >= node.cfg.policy.timeout) {
             detector_lost(k, "수신 끊김");

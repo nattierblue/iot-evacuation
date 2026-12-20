@@ -160,6 +160,9 @@ static void detector_report(char* line) {
     if (value) {
         *value++ = '\0';
     }
+    if (camera_message(id, state)) {
+        return;
+    }
     if (testmode_active()) {
         testmode_heard(id, state, value);
         return;

@@ -25,3 +25,6 @@ Thumbs.db
 .vscode/
 .idea/
 ~$*
+
+# 관제 웹 관리자 비밀번호 (git에 올리지 않음)
+services/web-console/password.txt

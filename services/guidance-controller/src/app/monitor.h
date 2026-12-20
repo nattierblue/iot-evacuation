@@ -31,6 +31,7 @@ int find_detector(const char* id);
 void detector_message(int k, int state);
 int recover_need(const DevInfo* d);
 void detector_lost(int k, const char* cause);
+int camera_message(const char* id, const char* state);
 
 int monitor_reset_fire(int point);
 void monitor_save_fires(void);

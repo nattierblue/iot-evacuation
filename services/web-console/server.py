@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 import argparse
+import base64
+import hmac
 import json
 import os
 import socket
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+HERE = os.path.dirname(os.path.abspath(__file__))
+STATIC = os.path.join(HERE, "static")
+PASSWORD_FILE = os.path.join(HERE, "password.txt")
 TYPES = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
@@ -14,6 +18,7 @@ TYPES = {
 }
 
 NODE = ("127.0.0.1", 5000)
+AUTH = b""
 
 
 def ask_node(line):
@@ -29,6 +34,16 @@ def ask_node(line):
 
 
 class Handler(BaseHTTPRequestHandler):
+
+    def logged_in(self):
+        got = self.headers.get("Authorization", "").encode("latin-1", "replace")
+        if hmac.compare_digest(got, AUTH):
+            return True
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="evac", charset="UTF-8"')
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return False
 
     def send_json(self, code, obj):
         body = (
@@ -47,6 +62,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(502, {"error": "node_down", "detail": str(err)})
 
     def do_GET(self):
+        if not self.logged_in():
+            return
         url = urlparse(self.path)
         try:
             if url.path == "/api/status":
@@ -82,6 +99,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
+        if not self.logged_in():
+            return
         try:
             length = int(self.headers.get("Content-Length", "0"))
             req = json.loads(self.rfile.read(length) or b"{}")
@@ -127,11 +146,23 @@ def main():
         "--node-port",
         type=int,
         default=5000,
-        help="evacd 의 포트 (site.c 의 port)",
+        help="evacd 의 포트 (policy.conf 의 PORT)",
     )
     ap.add_argument("--port", type=int, default=8080, help="이 웹 서버의 포트")
     args = ap.parse_args()
     NODE = (args.node, args.node_port)
+
+    global AUTH
+    try:
+        with open(PASSWORD_FILE, encoding="utf-8") as f:
+            password = f.read().strip()
+    except OSError:
+        password = ""
+    if not password:
+        print("관리자 비밀번호 파일이 없거나 비어 있습니다: %s" % PASSWORD_FILE)
+        raise SystemExit(1)
+    AUTH = b"Basic " + base64.b64encode(("admin:" + password).encode("utf-8"))
+
     print(
         "관제 웹 서버: http://0.0.0.0:%d  ->  evacd %s:%d"
         % (args.port, args.node, args.node_port)
