@@ -1,86 +1,318 @@
 #include "config/config.h"
 
-static const char* MAP[] = {
-    "##############",
-    "##############",
-    "...........###",
-    ".###.##.##.###",
-    ".###.##.##.###",
-    ".###.##.##.###",
-    "..............",
-    "####.########.",
-    "####.########.",
-    "####.########.",
-};
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifdef EVAC_ROOT
+#define SITE_DIR EVAC_ROOT "/config/site/"
+#else
+#define SITE_DIR "../../config/site/"
+#endif
+
+static int bad = 0;
+
+static char map_buf[MAX_H][MAX_W + 2];
+static const char* rows[MAX_H];
+
+static void bad_line(const char* file, int n, const char* text) {
+    printf("[설정 오류] %s:%d  %s\n", file, n, text);
+    bad++;
+}
+
+static void bad_item(const char* what, const char* id) {
+    printf("[설정 오류] %s: %s\n", what, id);
+    bad++;
+}
+
+static char* trim(char* s) {
+    while (*s == ' ' || *s == '\t') {
+        s++;
+    }
+    char* end = s + strlen(s);
+    while (end > s && (end[-1] == ' ' || end[-1] == '\t')) {
+        end--;
+    }
+    *end = '\0';
+    return s;
+}
+
+static int word_index(const char* word, const char* names[], int n) {
+    for (int i = 0; i < n; i++) {
+        if (strcmp(word, names[i]) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static int handle_line(Config* c, char* s) {
+    char none[1] = "";
+    char* desc = none;
+    char* extra = none;
+
+    char* bar = strchr(s, '|');
+    if (bar != NULL) {
+        *bar = '\0';
+        desc = bar + 1;
+        char* bar2 = strchr(desc, '|');
+        if (bar2 != NULL) {
+            *bar2 = '\0';
+            extra = trim(bar2 + 1);
+        }
+        desc = trim(desc);
+    }
+    s = trim(s);
+
+    char key[16], a[16], b[16], w[128];
+    int x, y, v;
+
+    if (sscanf(s, "%15s", key) != 1) {
+        return 1;
+    }
+
+    if (strcmp(key, "EXIT") == 0) {
+        if (sscanf(s, "%*s %15s %d %d", a, &x, &y) != 3) {
+            return 1;
+        }
+        add_exit(c, a, x, y, desc, extra);
+        return 0;
+    }
+    if (strcmp(key, "WATCH") == 0) {
+        if (sscanf(s, "%*s %15s %d %d", a, &x, &y) != 3) {
+            return 1;
+        }
+        add_watch(c, a, x, y, desc);
+        return 0;
+    }
+    if (strcmp(key, "GUIDE") == 0) {
+        if (sscanf(s, "%*s %15s %d %d %15s %15s", a, &x, &y, w, b) != 5) {
+            return 1;
+        }
+        int dir = word_index(w, DIR_NAME, 4);
+        if (dir < 0) {
+            return 1;
+        }
+        add_guide(c, a, x, y, dir, b, desc);
+        return 0;
+    }
+
+    if (strcmp(key, "DETECTOR") == 0) {
+        if (sscanf(s, "%*s %15s %15s", a, b) != 2) {
+            return 1;
+        }
+        add_detector(c, a, b, desc);
+        return 0;
+    }
+    if (strcmp(key, "SIGN") == 0) {
+        if (sscanf(s, "%*s %15s %15s", a, b) != 2) {
+            return 1;
+        }
+        add_sign(c, a, b, desc);
+        return 0;
+    }
+    if (strcmp(key, "LED") == 0) {
+        if (sscanf(s, "%*s %15s %15s %15s %d", a, b, w, &v) != 4) {
+            return 1;
+        }
+        int kind = word_index(w, LED_KIND_NAME, 5);
+        if (kind < 0) {
+            return 1;
+        }
+        add_led(c, a, b, kind, v);
+        return 0;
+    }
+    if (strcmp(key, "LCD") == 0) {
+        v = 0;
+        if (sscanf(s, "%*s %15s %15s %127s %i", a, b, w, &v) < 3) {
+            return 1;
+        }
+        add_lcd(c, a, b, w, v, desc);
+        return 0;
+    }
+    if (strcmp(key, "CAMERA") == 0) {
+        if (sscanf(s, "%*s %15s %15s %127s", a, b, w) != 3) {
+            return 1;
+        }
+        add_camera(c, a, b, w, desc);
+        return 0;
+    }
+
+    Policy* p = &c->policy;
+    int* target = NULL;
+    if (strcmp(key, "FIRE_BLOCK") == 0) {
+        target = &p->fire_block_r;
+    } else if (strcmp(key, "TIE_ROW") == 0) {
+        target = &p->tie_row;
+    } else if (strcmp(key, "PORT") == 0) {
+        target = &p->port;
+    } else if (strcmp(key, "TIMEOUT") == 0) {
+        target = &p->timeout;
+    } else if (strcmp(key, "RECOVER") == 0) {
+        target = &p->recover;
+    } else if (strcmp(key, "GAP") == 0) {
+        target = &p->gap;
+    } else if (strcmp(key, "STABLE") == 0) {
+        target = &p->stable;
+    } else if (strcmp(key, "TEST_IDLE") == 0) {
+        target = &p->test_idle;
+    }
+    if (target != NULL) {
+        return sscanf(s, "%*s %d", target) == 1 ? 0 : 1;
+    }
+
+    if (strcmp(key, "CELL_M") == 0) {
+        return sscanf(s, "%*s %lf", &c->layout.cell_m) == 1 ? 0 : 1;
+    }
+    if (strcmp(key, "DROP") == 0) {
+        return sscanf(s, "%*s %d %d", &p->drop_count, &p->drop_window) == 2 ? 0 : 1;
+    }
+    if (strcmp(key, "SMOKE") == 0) {
+        p->smoke_n = 0;
+        char* tok = strtok(s + strlen(key), " \t");
+        while (tok != NULL && p->smoke_n < SMOKE_MAX) {
+            double speed = atof(tok);
+            if (speed <= 0) {
+                return 1;
+            }
+            p->smoke_speed[p->smoke_n++] = speed;
+            tok = strtok(NULL, " \t");
+        }
+        return p->smoke_n > 0 ? 0 : 1;
+    }
+    if (strcmp(key, "CONTROL") == 0) {
+        if (sscanf(s, "%*s %15s", a) != 1) {
+            return 1;
+        }
+        add_control(c, a);
+        return 0;
+    }
+
+    return 1;
+}
+
+static void read_conf(Config* c, const char* name) {
+    char path[512];
+    snprintf(path, sizeof path, "%s%s", SITE_DIR, name);
+
+    FILE* f = fopen(path, "r");
+    if (f == NULL) {
+        bad_line(name, 0, "파일을 열 수 없음");
+        return;
+    }
+
+    char line[256];
+    int n = 0;
+    int in_map = 0;
+    int h = 0;
+    while (fgets(line, sizeof line, f) != NULL) {
+        n++;
+        line[strcspn(line, "\r\n")] = '\0';
+
+        if (in_map) {
+            char* row = trim(line);
+            if (strcmp(row, "END") == 0) {
+                in_map = 0;
+                if (h == 0) {
+                    bad_line(name, n, "MAP 과 END 사이에 지도가 없음");
+                } else {
+                    set_map(c, c->layout.cell_m, rows, h);
+                }
+            } else if (h >= MAX_H || strlen(row) > MAX_W) {
+                bad_line(name, n, "지도가 너무 큼");
+            } else {
+                strcpy(map_buf[h], row);
+                rows[h] = map_buf[h];
+                h++;
+            }
+            continue;
+        }
+
+        char* hash = strchr(line, '#');
+        if (hash != NULL) {
+            *hash = '\0';
+        }
+        char* s = trim(line);
+        if (*s == '\0') {
+            continue;
+        }
+
+        if (strcmp(s, "MAP") == 0) {
+            in_map = 1;
+            h = 0;
+            continue;
+        }
+
+        char copy[256];
+        strcpy(copy, s);
+        if (handle_line(c, s) != 0) {
+            bad_line(name, n, copy);
+        }
+    }
+    if (in_map) {
+        bad_line(name, n, "MAP 뒤에 END 가 없음");
+    }
+    fclose(f);
+}
+
+static void check_site(Config* c) {
+    Layout* l = &c->layout;
+    Devices* d = &c->devices;
+
+    for (int i = 0; i < l->exit_n; i++) {
+        if (!is_corridor(l, l->exits[i].point.x, l->exits[i].point.y)) {
+            bad_item("벽 위에 있는 출구", l->exits[i].point.id);
+        }
+    }
+    for (int i = 0; i < l->watch_n; i++) {
+        if (!is_corridor(l, l->watches[i].x, l->watches[i].y)) {
+            bad_item("벽 위에 있는 관찰 지점", l->watches[i].id);
+        }
+    }
+    for (int i = 0; i < l->guide_n; i++) {
+        if (!is_corridor(l, l->guides[i].point.x, l->guides[i].point.y)) {
+            bad_item("벽 위에 있는 안내 지점", l->guides[i].point.id);
+        }
+    }
+
+    for (int i = 0; i < d->det_n; i++) {
+        if (find_watch(l, d->dets[i].point) < 0) {
+            bad_item("없는 관찰 지점에 달린 감지 장치", d->dets[i].id);
+        }
+    }
+    for (int i = 0; i < d->cam_n; i++) {
+        if (find_watch(l, d->cams[i].point) < 0) {
+            bad_item("없는 관찰 지점을 비추는 카메라", d->cams[i].id);
+        }
+    }
+    for (int i = 0; i < d->lcd_n; i++) {
+        if (find_guide(l, d->lcds[i].guide) < 0) {
+            bad_item("없는 안내 지점에 달린 LCD", d->lcds[i].id);
+        }
+    }
+
+    for (int i = 0; i < d->led_n; i++) {
+        for (int j = i + 1; j < d->led_n; j++) {
+            if (d->leds[i].gpio == d->leds[j].gpio) {
+                bad_item("앞의 LED와 GPIO가 겹침", d->leds[j].id);
+            }
+        }
+    }
+}
 
 int site_load(Config* c) {
     config_reset(c);
-    set_map(c, 2.5, MAP, sizeof MAP / sizeof MAP[0]);
+    bad = 0;
 
-    add_exit(c, "E1", 4, 9, "정문", "MAIN EXIT");
-    add_exit(c, "E2", 13, 9, "비상구", "EMERG EXIT");
+    read_conf(c, "map.conf");
+    read_conf(c, "points.conf");
+    read_conf(c, "devices.conf");
+    read_conf(c, "policy.conf");
 
-    add_watch(c, "S1", 2, 6, "남쪽 복도 서편");
-    add_watch(c, "S2", 4, 4, "중앙 통로");
-
-    add_guide(c, "G1", 0, 4, DIR_DOWN, "E1", "교무실 앞");
-    add_guide(c, "G2", 4, 2, DIR_DOWN, "E1", "북쪽 복도 갈림길");
-    add_guide(c, "G3", 7, 6, DIR_LEFT, "E1", "남쪽 복도 중앙");
-    add_guide(c, "G4", 0, 2, DIR_DOWN, "E1", "북쪽 복도 서쪽 끝");
-    add_guide(c, "G5", 7, 2, DIR_DOWN, "E1", "북쪽 복도 중앙");
-    add_guide(c, "G6", 10, 2, DIR_DOWN, "E2", "북쪽 복도 동쪽 끝");
-    add_guide(c, "G7", 0, 6, DIR_RIGHT, "E1", "남쪽 복도 서쪽 끝");
-    add_guide(c, "G8", 4, 6, DIR_DOWN, "E1", "정문 앞 네거리");
-    add_guide(c, "G9", 10, 6, DIR_RIGHT, "E2", "남쪽 복도 동편 갈림길");
-    add_guide(c, "G10", 13, 6, DIR_DOWN, "E2", "비상구 앞 모퉁이");
-
-    add_detector(c, "US-01", "S1", "초음파 HC-SR04");
-    add_detector(c, "TP-01", "S1", "온도 LM35");
-    add_detector(c, "FL-01", "S1", "불꽃 HW-484");
-    add_detector(c, "US-02", "S2", "초음파 HC-SR04");
-    add_detector(c, "TP-02", "S2", "온도 LM35");
-    add_detector(c, "FL-02", "S2", "불꽃 HW-484");
-
-    add_sign(c, "SG-01", "G1", "LED 유도등");
-    add_led(c, "LD-01", "SG-01", LED_UP, 18);
-    add_led(c, "LD-02", "SG-01", LED_DOWN, 23);
-    add_led(c, "LD-03", "SG-01", LED_RED, 24);
-
-    add_sign(c, "SG-02", "G2", "LED 유도등");
-    add_led(c, "LD-04", "SG-02", LED_DOWN, 25);
-    add_led(c, "LD-05", "SG-02", LED_LEFT, 8);
-    add_led(c, "LD-06", "SG-02", LED_RIGHT, 7);
-    add_led(c, "LD-07", "SG-02", LED_RED, 12);
-
-    add_sign(c, "SG-03", "G3", "LED 유도등");
-    add_led(c, "LD-08", "SG-03", LED_RIGHT, 6);
-    add_led(c, "LD-09", "SG-03", LED_UP, 13);
-    add_led(c, "LD-10", "SG-03", LED_LEFT, 19);
-    add_led(c, "LD-11", "SG-03", LED_RED, 26);
-
-    add_lcd(c, "LC-01", "G1", "/dev/i2c-1", 0, "16x2 문자 LCD");
-    add_lcd(c, "LC-02", "G2", "/dev/i2c-3", 0, "16x2 문자 LCD");
-    add_lcd(c, "LC-03", "G3", "/dev/i2c-4", 0, "16x2 문자 LCD");
-
-    add_camera(c, "CM-01", "S1", "http://172.20.10.12:8000/camera_A_latest.jpg", "웹캠 A");
-    add_camera(c, "CM-02", "S2", "http://172.20.10.12:8000/camera_B_latest.jpg", "웹캠 B");
-
-    Policy* p = &c->policy;
-    p->fire_block_r = 1;
-    p->smoke_speed[0] = 0.3;
-    p->smoke_speed[1] = 0.5;
-    p->smoke_speed[2] = 0.8;
-    p->smoke_n = 3;
-    p->tie_row = 2;
-    p->port = 5000;
-    p->timeout = 5;
-    p->recover = 3;
-    p->gap = 2;
-    p->drop_count = 3;
-    p->drop_window = 60;
-    p->stable = 30;
-    p->test_idle = 600;
-    add_control(c, "172.20.10.14");
-
-    return config_errors();
+    if (c->layout.h == 0) {
+        bad_line("map.conf", 0, "지도가 없음");
+    } else {
+        check_site(c);
+    }
+    return bad + config_errors();
 }

@@ -10,7 +10,7 @@ CAM=$(ssh_of camera-server)
 echo "[1/4] guidance-controller → $CTRL"
 ssh "$CTRL" 'mkdir -p ~/iot-evacuation/services ~/iot-evacuation/config'
 rsync -a --exclude evacd --exclude evacctl --exclude 'evac.db*' services/guidance-controller "$CTRL":iot-evacuation/services/
-rsync -a config/site "$CTRL":iot-evacuation/config/
+rsync -a config/site config/demo "$CTRL":iot-evacuation/config/
 ssh "$CTRL" 'cd ~/iot-evacuation/services/guidance-controller &&
   if [ ! -f evac.db ] && [ -f ~/iot-evacuation/pi3/evac.db ]; then
     cp ~/iot-evacuation/pi3/evac.db . && echo "  예전 위치(pi3/)의 evac.db 를 복사함"
