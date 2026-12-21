@@ -34,7 +34,7 @@ docs/                     발표 자료
 | 장치 | 필요한 것                                                    |
 | ---- | ------------------------------------------------------------ |
 | Pi 1 | `pyserial` (`services/sensor-gateway/requirements.txt`), 아두이노 2대 USB 연결 |
-| Pi 2 | `opencv`, 웹캠 2대. 사람 판별을 쓰려면 `onnxruntime` (`requirements-yolo.txt`)과 모델 `~/iot_evacuation/models/yolov8n.onnx` |
+| Pi 2 | `opencv`, 웹캠 2대. 사람 판별을 쓰려면 `onnxruntime` (`requirements-yolo.txt`)과 모델 `~/iot-evacuation/models/yolov8n.onnx` |
 | Pi 3 | `gcc`, `wiringPi`, `libsqlite3-dev`, I2C 켜기 (LCD 3대)      |
 
 **관리자 비밀번호**: 관제 화면 로그인용 비밀번호 파일을 맥에서 만든다. (저장소에 올라가지 않음)
@@ -56,7 +56,7 @@ bash deploy/start.sh     # 프로그램을 순서대로 켜고 상태 확인
 - 사람 판별 (`start.sh`로 켜지지 않음):
   ```
   ssh pi2
-  ~/iot_evacuation/.venv-yolo/bin/python ~/iot-evacuation/services/camera-server/yolo_latest.py
+  ~/iot-evacuation/.venv-yolo/bin/python ~/iot-evacuation/services/camera-server/yolo_latest.py
   ```
 - 끄기: `ssh pi3 'pkill -x evacd'`. 정상 종료하면 유도등은 기본 방향을, LCD는 `SYSTEM OFF`를 표시한다.
 

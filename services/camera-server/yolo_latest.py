@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 
-MODEL_PATH = os.path.expanduser("~/iot_evacuation/models/yolov8n.onnx")
+MODEL_PATH = os.path.expanduser("~/iot-evacuation/models/yolov8n.onnx")
 CAMERAS = {
     "A (S1)": ("CM-01", "http://127.0.0.1:8000/camera_A_latest.jpg"),
     "B (S2)": ("CM-02", "http://127.0.0.1:8000/camera_B_latest.jpg"),
