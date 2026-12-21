@@ -23,7 +23,7 @@ ssh "$CTRL" "(cd $R/guidance-controller && exec nohup ./evacd) > /tmp/evacd.log 
 sleep 3
 
 echo "[2/5] 센서 게이트웨이 sensor-gateway ($GW) 켜는 중"
-ssh "$GW" "(cd $R/sensor-gateway && exec nohup ~/iot_evacuation/.venv/bin/python -u dual_arduino_monitor.py) > /tmp/mon.log 2>&1 < /dev/null &"
+ssh "$GW" "(cd $R/sensor-gateway && exec nohup ~/iot-evacuation/.venv/bin/python -u dual_arduino_monitor.py) > /tmp/mon.log 2>&1 < /dev/null &"
 
 echo "[3/5] 카메라 서버 camera-server ($CAM) 켜는 중"
 ssh "$CAM" "(cd $R/camera-server && exec nohup python3 -u dual_camera_monitor.py) > /tmp/cam.log 2>&1 < /dev/null &"
